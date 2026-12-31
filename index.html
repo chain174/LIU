@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>武俠牌決・港漫分屏對打版</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Slim Top Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="seal-badge">印</span>
+        <h1 class="brand-title">武俠牌決</h1>
+        <span class="brand-sub">港漫分屏對打・16張麻將</span>
+      </div>
+
+      <div class="top-meta">
+        <div class="meta-pill" id="deckDisplay">牌山：103</div>
+
+        <div class="preset-menu" id="presetMenu">
+          <button class="btn-chip" id="btnPresetToggle" type="button">🧪 測試局 ▾</button>
+          <div class="preset-dropdown hidden" id="presetDropdown">
+            <button type="button" data-preset="normal">🎲 正常開局（隨機 16 張）</button>
+            <button type="button" data-preset="parry">🛡️ 招架反擊測試（吃／碰）</button>
+            <button type="button" data-preset="ankan">⚡ 暗槓連擊測試（四連轟）</button>
+            <button type="button" data-preset="sananke">✨ 領悟三暗刻測試（奪命三仙連環擊）</button>
+            <button type="button" data-preset="dasanyuan">🔥 大三元胡牌連擊（領悟野球拳）</button>
+            <button type="button" data-preset="pihu">🥋 屁胡六連擊（無牌型測試）</button>
+          </div>
+        </div>
+
+        <button class="btn-chip" id="btnHelp" type="button">📖 招式圖鑑</button>
+        <button class="btn-chip" id="btnSpeed" type="button">⏩ 1×</button>
+        <button class="btn-chip" id="btnMute" type="button">🔊</button>
+      </div>
+    </header>
+
+    <!-- 1. 《幽遊白書 特別篇》式 港漫分屏對決舞台 (3-Layer Sandwich) -->
+    <section class="arena-wrap" id="arenaWrap">
+      <!-- Back Layer -->
+      <canvas id="arenaBgCanvas" class="arena-layer arena-layer-bg"></canvas>
+
+      <!-- Middle Layer: Dynamic Split-Screen Manhua Portraits -->
+      <div class="split-stage" id="splitStage">
+        <div class="split-panel panel-hero" id="heroPanel">
+          <img id="heroSprite" src="assets/sprites/hero_idle.jpg" alt="江湖少俠" draggable="false" />
+          <div class="panel-tint" id="heroTint"></div>
+        </div>
+        <div class="split-divider" id="splitDivider"></div>
+        <div class="split-panel panel-enemy" id="enemyPanel">
+          <img id="enemySprite" src="assets/sprites/enemy_idle.jpg" alt="黑風煞手" draggable="false" />
+          <div class="panel-tint" id="enemyTint"></div>
+        </div>
+      </div>
+
+      <!-- Front Layer: 60fps VFX / Tile Toss Halo / Sparks / Floats -->
+      <canvas id="arenaFxCanvas" class="arena-layer arena-layer-fx"></canvas>
+      <!-- Tossed 3D SVG Tile Stage (synced with Canvas halo rays) -->
+      <div class="tossed-tile-stage hidden" id="tossedTileEl"></div>
+
+      <!-- Ornate Gold Corner Accents -->
+      <i class="corner c-tl"></i><i class="corner c-tr"></i>
+      <i class="corner c-bl"></i><i class="corner c-br"></i>
+
+      <!-- Unclipped Top Overlay HUD -->
+      <div class="arena-hud">
+        <div class="hud-fighter hud-left">
+          <div class="hud-name-line">
+            <span class="hud-name">江湖少俠</span>
+            <span class="hud-role" id="playerDealerBadge">先手</span>
+          </div>
+          <div class="hp-bar-skew hp-skew-left">
+            <div class="hp-lag" id="playerHpLag"></div>
+            <div class="hp-fill hp-player" id="playerHpFill"></div>
+            <span class="hp-label" id="playerHpText">12,000 / 12,000</span>
+          </div>
+        </div>
+
+        <div class="wind-medallion">
+          <div class="wm-round" id="windMedallionRound">第 1 局</div>
+          <div class="wm-char" id="windMedallionChar">東</div>
+          <div class="wm-boost" id="windMedallionBoost">風 ×1.5</div>
+        </div>
+
+        <div class="hud-fighter hud-right">
+          <div class="hud-name-line">
+            <span class="hud-role" id="enemyDealerBadge">後手</span>
+            <span class="hud-name">黑風煞手</span>
+          </div>
+          <div class="hp-bar-skew hp-skew-right">
+            <div class="hp-lag" id="enemyHpLag"></div>
+            <div class="hp-fill hp-enemy" id="enemyHpFill"></div>
+            <span class="hp-label" id="enemyHpText">12,000 / 12,000</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lower Overlay: Move Ribbon, Balatro Scoreboard, Contextual Buttons -->
+      <div class="arena-lower-overlay">
+        <div class="move-ribbon" id="moveRibbon">
+          <span class="zone-chip hidden" id="zoneChip">中路</span>
+          <span class="callout-main" id="calloutText">江湖對決開始・單擊手牌出招</span>
+        </div>
+
+        <div class="score-hud hidden" id="scoreHud">
+          <div class="score-pill pill-base" id="boxBase">
+            <span class="sp-lbl">底分</span>
+            <strong class="sp-val" id="valBase">0</strong>
+          </div>
+          <span class="sp-op">×</span>
+          <div class="score-pill pill-mult" id="boxMult">
+            <span class="sp-lbl">台數</span>
+            <strong class="sp-val" id="valMult">1</strong>
+          </div>
+          <span class="sp-op">＝</span>
+          <div class="score-pill pill-dmg" id="boxDmg">
+            <span class="sp-lbl">傷害</span>
+            <strong class="sp-val" id="valDmg">0</strong>
+          </div>
+        </div>
+
+        <div class="combo-groups hidden" id="comboGroups"></div>
+        <div class="arena-actions-overlay hidden" id="actionOverlay"></div>
+      </div>
+
+      <!-- Dramatic Eye-Level Cut-in Banner (Ankan / Hu / Enlightenment) -->
+      <div class="eye-cutin hidden" id="eyeCutin">
+        <img id="cutinSprite" src="assets/sprites/hero_cutin.jpg" alt="奧義特寫" draggable="false" />
+        <div class="cutin-scrim"></div>
+        <div class="cutin-text-wrap">
+          <div class="cutin-kicker" id="cutinKicker">秘招發動</div>
+          <div class="cutin-title" id="cutinTitle">奪命三仙連環擊</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Hand Rack (3D Ivory-Jade SVG Mahjong Tiles — IMMEDIATELY below Arena) -->
+    <section class="hand-rack">
+      <div class="hand-container">
+        <div class="player-melds" id="playerMelds"></div>
+        <div class="player-hand" id="playerHand"></div>
+      </div>
+      <div class="tenpai-tooltip hidden" id="tenpaiTooltip"></div>
+    </section>
+
+    <!-- 3. Learned Pattern Skills Bar -->
+    <section class="skills-section">
+      <div class="skills-label">
+        <span>領悟武功</span>
+        <span class="skills-count" id="skillsCount">0 / 12</span>
+      </div>
+      <div class="skills-row" id="skillsRow"></div>
+    </section>
+
+    <!-- 4. Side-by-Side Inlaid Discard Rivers (Mini SVG Tiles) -->
+    <section class="rivers-grid">
+      <div class="river-pane">
+        <div class="river-head">
+          <span class="river-title player-t">少俠牌河</span>
+          <span class="river-sub">字・拳　筒・掌　索・指　萬・腿</span>
+        </div>
+        <div class="river-tiles" id="playerRiver"></div>
+      </div>
+      <div class="river-pane">
+        <div class="river-head">
+          <span class="river-title enemy-t">煞手牌河</span>
+          <div class="enemy-head-meta">
+            <div class="mini-melds" id="enemyMelds"></div>
+            <span class="enemy-count" id="enemyHandCount">暗牌 16 張</span>
+          </div>
+        </div>
+        <div class="river-tiles" id="enemyRiver"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Round Over / Match Over Modal -->
+  <div class="modal-backdrop hidden" id="resultModal">
+    <div class="modal-card result-card">
+      <div class="result-icon" id="resultIcon">🏆</div>
+      <h2 class="result-title" id="resultTitle">東風戰結束</h2>
+      <p class="result-desc" id="resultDesc"></p>
+      <div class="newly-learned-box hidden" id="resultNewSkills"></div>
+      <div class="result-stats" id="resultStats"></div>
+      <div class="modal-actions" id="resultActions"></div>
+    </div>
+  </div>
+
+  <!-- Discovery Codex Modal -->
+  <div class="modal-backdrop hidden" id="helpModal">
+    <div class="modal-card help-card">
+      <div class="modal-header">
+        <h2>📖 招式圖鑑與武學規則</h2>
+        <div class="help-header-actions">
+          <button class="btn-chip" id="btnToggleSpoilers" type="button">顯示全部圖鑑</button>
+          <button class="btn-icon-close" id="btnCloseHelp" type="button">✕</button>
+        </div>
+      </div>
+      <div class="help-body">
+        <div class="help-block">
+          <h3>核心玩法規則</h3>
+          <ul class="help-list">
+            <li><strong>單擊出牌即出招</strong>：牌面投入分屏舞台發光化氣後立刻發動對應武學，首次觸發的招式才會收入圖鑑！</li>
+            <li><strong>吃 / 碰 / 明槓 ＝ 招架反擊</strong>：對手攻來時立即格擋反切特寫並反打回去。</li>
+            <li><strong>暗槓 / 加槓 ＝ 秘招四連轟</strong>：先切全寬眼神特寫，再連續重轟 4 下並補牌。</li>
+            <li><strong>領悟牌型武功</strong>：開局無內功，胡出特定牌型（三暗刻、清一色、大三元、單吊等）時自動領悟絕學並永久掛載於功法列！</li>
+            <li><strong>換風續戰</strong>：雙方各有 12,000 HP，未倒下即換風（東→南→西→北）續戰。</li>
+          </ul>
+        </div>
+        <div class="help-block">
+          <h3>招式圖鑑 <span id="codexProgress" class="codex-progress">(0 / 34)</span></h3>
+          <table class="moves-table">
+            <thead>
+              <tr>
+                <th>點數 / 字</th>
+                <th>字（拳打）</th>
+                <th>筒（掌法）</th>
+                <th>索（指法）</th>
+                <th>萬（踢腿）</th>
+              </tr>
+            </thead>
+            <tbody id="movesTableBody"></tbody>
+          </table>
+        </div>
+        <div class="help-block">
+          <h3>牌型武功目錄 <span id="skillsCodexProgress" class="codex-progress">(0 / 12)</span></h3>
+          <ul class="help-list" id="helpSkillsList"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/mahjong.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/tilesvg.js"></script>
+  <script src="js/arena.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
